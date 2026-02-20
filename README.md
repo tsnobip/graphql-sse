@@ -1,49 +1,71 @@
 # @graphile-contrib/graphql-sse
 
-PostGraphile support for [GraphQL over Server-Sent Events (SSE)](https://github.com/enisdenjo/graphql-sse/blob/master/PROTOCOL.md) powered by [graphql-sse](https://github.com/enisdenjo/graphql-sse).
+PostGraphile v5 preset for GraphQL over Server-Sent Events (SSE).
 
-- Doesn't mess with the schema update stream on `eventSourceRoute`, both can exist on the same route
-- `PUT` and `DELETE` methods are allowed through CORS on the `eventSourceRoute` in order to support the ["single connection mode"](https://github.com/enisdenjo/graphql-sse/blob/master/PROTOCOL.md#single-connection-mode)
-- The client can use the `X-GraphQL-Event-Stream` header for SSE endpoint discovery
+In PostGraphile v5, SSE is served by Grafserv. This package provides a tiny preset wrapper that configures the SSE endpoint path via `grafserv.eventStreamPath`.
 
-## Getting started
-
-### Install
+## Install
 
 ```bash
-npm install --save graphql-sse @graphile-contrib/graphql-sse
+npm install --save postgraphile @graphile-contrib/graphql-sse
 ```
 
 or
 
 ```bash
-yarn add graphql-sse @graphile-contrib/graphql-sse
+yarn add postgraphile @graphile-contrib/graphql-sse
 ```
 
-### Integrate the plugin
+## Usage
 
-#### PostGraphile CLI
-
-```bash
-postgraphile \
-  --plugins @graphile/graphql-sse \
-  ...
-```
-
-#### PostGraphile library
+### `graphile.config.ts`
 
 ```ts
-import { postgraphile, makePluginHook } from 'postgraphile';
-import GraphQLSSEPlugin from '@graphile-contrib/graphql-sse';
+import { PostGraphileAmberPreset } from 'postgraphile/presets/amber';
+import GraphQLSSEPreset from '@graphile-contrib/graphql-sse';
 
-const postGraphileMiddleware = postgraphile(databaseUrl, 'app_public', {
-  pluginHook: makePluginHook([GraphQLSSEPlugin]),
-  eventStreamRoute: '/graphql/stream', // default
-});
+const preset = {
+  extends: [PostGraphileAmberPreset, GraphQLSSEPreset],
+} satisfies GraphileConfig.Preset;
+
+export default preset;
 ```
 
-### Use the client
+By default, this preset sets:
 
-Connect to the specified `PostGraphileOptions.eventStreamRoute`.
+- `grafserv.eventStreamPath = '/graphql/stream'`
 
-For further usage inspiration, please consult the [`graphql-sse` readme](https://github.com/enisdenjo/graphql-sse#readme).
+### Custom SSE path
+
+```ts
+import { PostGraphileAmberPreset } from 'postgraphile/presets/amber';
+import { makeGraphQLSSEPreset } from '@graphile-contrib/graphql-sse';
+
+const preset = {
+  extends: [
+    PostGraphileAmberPreset,
+    makeGraphQLSSEPreset({ eventStreamPath: '/sse' }),
+  ],
+} satisfies GraphileConfig.Preset;
+
+export default preset;
+```
+
+## Example Subscription Plugin
+
+See `scripts/sse-smoke/status-subscription-plugin.js` for a complete `Subscription.status` example that emits `"ok"` every second using `extendSchema` + `listen(...)`.
+
+The same module powers the integration smoke test in `scripts/sse-smoke/`.
+
+To run the smoke test locally:
+
+```bash
+yarn test:sse-smoke
+```
+
+## Notes
+
+- This package targets PostGraphile v5 only.
+- Runtime SSE handling is provided by Grafserv/PostGraphile v5.
+- Clients can discover the stream endpoint via `X-GraphQL-Event-Stream`.
+- If you want the schema event stream to be active, enable `grafserv.watch: true`.
